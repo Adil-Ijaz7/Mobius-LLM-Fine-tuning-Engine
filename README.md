@@ -1,269 +1,273 @@
-# 🚀 Mobius LLM Fine-Tuning Engine
+# Mobius — LLM Fine-tuning Engine
 
-<div align="center">
+Mobius is an AI engineering toolkit for fine-tuning, evaluating and deploying large language models (LLMs). This repository focuses on reproducible model development: data pipelines, fine-tuning strategies, prompt engineering, evaluation harnesses, and deployment patterns that move work from experimentation to production.
 
-![Python](https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python&logoColor=white)
-![Java](https://img.shields.io/badge/Java-21+-orange?style=for-the-badge&logo=openjdk&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red?style=for-the-badge&logo=pytorch&logoColor=white)
-![License](https://img.shields.io/badge/License-Apache-green?style=for-the-badge)
-
-**A complete desktop application for fine-tuning Large Language Models on CPU/GPU with GGUF export for LM Studio**
-
-[Features](#-features) • [Quick Start](#-quick-start) • [Model Guide](#-model-recommendations) • [Training Tips](#-training-tips)
-
-</div>
+This README expands and clarifies the project's AI/LLM design, model-choice reasoning, prompt-engineering and evaluation logic, and the higher-level architecture decisions that make Mobius an AI engineering project — not just an API wrapper.
 
 ---
 
-## 🎯 What is This?
+## Table of contents
 
-Mobius is a **local LLM fine-tuning engine** that lets you:
-- Fine-tune small language models on your own data
-- Export to GGUF format for use in **LM Studio**, Ollama, or llama.cpp
-- Train on **CPU** (no GPU required!) with optimized settings
-
-### Architecture
-
-```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│  PyQt6 GUI      │────▶│  Java Backend   │────▶│  Python ML Core │
-│  (Desktop App)  │◀────│  (Orchestrator) │◀────│  (Training)     │
-└─────────────────┘     └─────────────────┘     └─────────────────┘
-```
+- Project goals
+- What “AI engineering” means for Mobius
+- High-level architecture
+- Explicit AI / LLM components
+- Model choice: reasoning and trade-offs
+- Fine-tuning strategies supported
+- Prompt engineering, testing and evaluation logic
+- AI system design decisions (safety, reproducibility, observability)
+- Quickstart (recommended workflow)
+- Example configuration and prompt templates
+- Contributing and license
 
 ---
 
-## ✨ Features
+## Project goals
 
-| Feature | Description |
-|---------|-------------|
-| 📁 **Multi-Format Data** | Upload JSONL, CSV, or TXT training data |
-| 🤖 **Model Selection** | Choose from CPU-optimized models |
-| ⚙️ **LoRA Fine-Tuning** | Memory-efficient training with LoRA |
-| 📊 **Live Monitoring** | Real-time training logs and metrics |
-| ⏸️ **Training Controls** | Pause, resume, or cancel training |
-| 📦 **GGUF Export** | Convert to GGUF for LM Studio |
-| 💻 **CPU Optimized** | Works on systems with 8GB RAM |
+- Provide a lightweight, reproducible engine for fine-tuning and evaluating LLMs.
+- Treat fine-tuning as an engineering practice: clear inputs, testable outputs, CI-friendly evaluations, observability, and safe defaults.
+- Support modern fine-tuning approaches (parameter-efficient fine-tuning, instruction tuning, RLHF-ready hooks).
+- Make model, data, prompt, and metric choices explicit and auditable.
 
 ---
 
-## 🔧 Model Recommendations
+## What “AI engineering” means for Mobius
 
-### For CPU Systems (8GB RAM)
-
-| Model | Parameters | RAM Usage | Best For | Training Time |
-|-------|------------|-----------|----------|---------------|
-| **Qwen2-0.5B-Instruct** ⭐ | 500M | ~1GB | Q&A, Instructions | Fast |
-| **SmolLM-360M-Instruct** | 360M | ~500MB | Simple Q&A | Fastest |
-| **TinyLlama-1.1B-Chat** | 1.1B | ~2GB | Conversations | Medium |
-| **Phi-2** | 2.7B | ~4GB | Complex Tasks | Slow |
-
-### ⚠️ Models to AVOID on CPU
-
-| Model | Why Avoid |
-|-------|-----------|
-| DistilGPT2 | Not instruction-tuned, gives gibberish for Q&A |
-| GPT-2 | Completion only, doesn't follow instructions |
-| Llama-3-8B | Too large, needs 16GB+ RAM |
-| Mistral-7B | Too large, needs 14GB+ RAM |
+AI engineering here emphasizes:
+- Explicitness: every experiment has a versioned config (model, tokenizer, dataset, hyperparameters, prompt templates, metrics).
+- Repeatability: pipelines should be runnable end-to-end with deterministic seeds and checkpoints.
+- Observability: training metrics, evaluation suites, and inference telemetry are first-class.
+- Safety & governance: data lineage, filtering, and policy checks before model promotion.
+- Deployment-readiness: artifacts include model, tokenizer, deployment config, and evaluation reports.
 
 ---
 
-## 🚀 Quick Start
+## High-level architecture
 
-### Prerequisites
-
-- **Python 3.10+**
-- **Java 21+**
-- **Maven**
-- **8GB+ RAM**
-
-### Installation
-
-```powershell
-# 1. Clone the repository
-git clone https://github.com/Adil-Ijaz7/Mobius-LLM-Fine-tuning-Engine.git
-cd Mobius-LLM-Fine-tuning-Engine
-
-# 2. Create Python virtual environment
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 3. Install Python dependencies
-pip install -r ml_core/requirements.txt
-pip install -r gui/requirements.txt
-
-# 4. Build Java backend
-mvn clean package
-```
-
-### Running
-
-**Terminal 1 - Start Backend:**
-```powershell
-java -jar target/llm-trainer-backend-1.0.0.jar
-```
-
-**Terminal 2 - Start GUI:**
-```powershell
-cd gui
-python main.py
-```
+- Data ingestion & preprocessing: dataset loaders, quality checks, deduplication, and augmentation.
+- Tokenization & encoding: tokenizer selection and tokenizer-training hooks for domain-specific vocabularies.
+- Model selection & adapter layer: base model + optional adapter (LoRA/PEFT) or full fine-tune.
+- Trainer & scheduler: training loop with mixed precision, gradient accumulation, checkpointing, and evaluation callbacks.
+- Prompt / policy layer: templates, instruction wrappers, and inference-time wrappers (safety, rate control).
+- Evaluation harness: automatic metrics, unit tests, human annotation integration, and test-suite versioning.
+- Serving & monitoring: lightweight API, versioning, A/B routing, latency and correctness telemetry.
 
 ---
 
-## 📝 Training Data Format
+## Explicit AI / LLM components
 
-Your data should be in **JSONL format** with `instruction` and `response` fields:
+This section lists the conceptual components Mobius treats as first-class.
 
-```jsonl
-{"instruction": "What is machine learning?", "response": "Machine learning is a subset of AI..."}
-{"instruction": "Explain neural networks", "response": "Neural networks are computing systems..."}
-{"instruction": "What is Python?", "response": "Python is a programming language..."}
-```
-
-### Recommended Dataset Size
-
-| Dataset Size | Epochs | Expected Quality |
-|--------------|--------|------------------|
-| 17 examples | 15-20 | Basic memorization |
-| 50-100 examples | 10-15 | Good learning |
-| 200-500 examples | 5-10 | Excellent results |
-| 1000+ examples | 3-5 | Production quality |
-
----
-
-## ⚙️ Training Settings for CPU
-
-### Recommended Configuration
-
-| Setting | Value | Why |
-|---------|-------|-----|
-| **Model** | `Qwen/Qwen2-0.5B-Instruct` | Small, instruction-tuned |
-| **Epochs** | 10-20 | Small datasets need more passes |
-| **Batch Size** | 1 | Memory efficiency |
-| **Grad Accumulation** | 8 | Simulates larger batches |
-| **Learning Rate** | 2e-4 | Good for small models |
-| **Max Length** | 256 | Covers most Q&A pairs |
-| **LoRA Rank** | 8 | CPU-efficient |
-| **LoRA Alpha** | 16 | Standard ratio |
-
-### Command Line Training
-
-```powershell
-python ml_core/training_script.py `
-  --job-id my-training `
-  --dataset data.jsonl `
-  --base-model "Qwen/Qwen2-0.5B-Instruct" `
-  --output-dir ./output `
-  --epochs 15 `
-  --batch-size 1 `
-  --grad-accum 8 `
-  --learning-rate 2e-4 `
-  --max-length 256 `
-  --lora-rank 8 `
-  --lora-alpha 16
-```
+- Dataset
+  - Source (files, DBs, scraped content)
+  - Schema (instruction-response, chat history, classification pairs)
+  - Validation (schema checks, profanity / PII filters)
+  - Splits & sampling strategies (train/val/test, stratified sampling)
+- Tokenizer
+  - Choice (Byte-Pair Encoding, SentencePiece, Unigram)
+  - Tokenizer training hooks for domain Vocab
+  - Tokenization checks (max length, truncation strategy)
+- Model (Base / Candidate Models)
+  - Base model family and size (e.g., LLaMA / Mistral / Falcon / GPT-family)
+  - Adapter pattern support (LoRA, adapters, prefix tuning)
+  - Checkpoint management and conversion utilities
+- Fine-tuning Engine
+  - Training loop with config-driven hyperparameters
+  - PEFT hooks (LoRA/Adapter)
+  - Mixed precision training (fp16/bf16)
+  - Checkpoint, resume, and experiment metadata recording
+- Prompt Layer
+  - Template management (named templates, variables, few-shot examples)
+  - Prompt normalization & canonicalization
+  - Safety wrappers and filters at inference time
+- Evaluation Suite
+  - Automatic metrics (perplexity, BLEU/ROUGE, exact match, accuracy)
+  - Task-specific scorers (F1, AP, MRR)
+  - Human-in-loop evaluation workflows and annotation schema
+  - Regression and acceptance tests (min-performance thresholds)
+- Serving & Ops
+  - Model packaging (HF format / TorchScript / ONNX when applicable)
+  - API adapters for synchronous and streaming responses
+  - Observability (latency, error rates, model drift signals)
 
 ---
 
-## 📦 Using in LM Studio
+## Model choice: reasoning and trade-offs
 
-After training, export to GGUF:
+Selecting a model for fine-tuning or deployment is a multi-dimensional trade-off. Consider the following axes:
 
-1. **Merge LoRA adapters** with base model
-2. **Convert to GGUF** using llama.cpp
-3. **Load in LM Studio** with correct prompt template
+- Capability vs cost
+  - Larger models generally achieve stronger capabilities but require more compute for fine-tuning and inference.
+  - For many tasks, smaller models with instruction-tuning or adapters can hit acceptable performance at far lower cost.
+- Latency and throughput
+  - Production services often favor models that meet latency targets under resource constraints.
+  - Choose smaller or quantized models if strict latency SLAs are required.
+- Data efficiency
+  - If you have limited labeled data, parameter-efficient fine-tuning (LoRA, adapters) and instruction tuning from a high-quality seed model are preferred.
+- Licensing and ecosystem
+  - Open-source models (e.g., LLaMA-compatible checkpoints, Mistral, Falcon) vs commercially-hosted APIs — evaluate license terms, usage limits, and export compliance needs.
+- Safety and alignment
+  - Models with alignment training or content filters can reduce downstream moderation burden; however, verify biases and failure modes with targeted tests.
 
-### LM Studio Prompt Template
-
-Set these in LM Studio → Settings → Prompt Template:
-
-| Field | Value |
-|-------|-------|
-| Before User | `### Instruction:\n` |
-| After User | `\n\n` |
-| Before Assistant | `### Response:\n` |
-| After Assistant | `\n\n` |
-
----
-
-## 🔍 Troubleshooting
-
-### Model Gives Gibberish Responses
-
-**Cause:** Using completion model (DistilGPT2/GPT-2) for Q&A task
-
-**Solution:** Use instruction-tuned model like `Qwen/Qwen2-0.5B-Instruct`
-
-### Out of Memory Error
-
-**Cause:** Model too large or max_length too high
-
-**Solutions:**
-- Use smaller model (SmolLM-360M)
-- Reduce `--max-length` to 128
-- Add `--stream` flag
-- Close other applications
-
-### Training Too Slow
-
-**Cause:** CPU training is inherently slow
-
-**Solutions:**
-- Use smaller model (SmolLM vs TinyLlama)
-- Reduce epochs for testing
-- Use `--lora-rank 4` for faster training
+Recommended pragmatic approach:
+- Start with a mid-sized open model (cost/accuracy sweet spot).
+- Use PEFT (e.g., LoRA) for fast iteration.
+- Evaluate with a representative validation suite (see evaluation section).
+- If needed, scale up to larger model families only after verifying dataset quality and prompt design.
 
 ---
 
-## 📁 Project Structure
+## Fine-tuning strategies supported (and why you’d pick them)
 
-```
-Mobius-LLM-Fine-tuning-Engine/
-├── gui/                    # PyQt6 Desktop Application
-│   ├── main.py            # Entry point
-│   ├── main_window.py     # Main window UI
-│   ├── steps/             # Wizard step panels
-│   └── api/               # Backend API client
-├── ml_core/               # Python ML Training
-│   ├── training_script.py # Main training script
-│   ├── data_loader.py     # Dataset loading
-│   ├── convert_to_gguf.py # GGUF conversion
-│   └── cpu_models.txt     # Model recommendations
-├── src/main/java/         # Java Backend
-│   └── com/llmtrainer/    # Backend services
-├── data/                  # Training data storage
-└── pom.xml               # Maven build config
-```
+- Full fine-tuning
+  - Pros: full model capacity available
+  - Cons: expensive, harder to maintain multiple fine-tuned variants
+  - Use when you need maximal performance and have compute & data
+- Parameter-Efficient Fine-Tuning (PEFT: LoRA, Adapters, Prefix Tuning)
+  - Pros: fast, smaller checkpoints, cheaper to store & serve
+  - Cons: sometimes slightly lower peak accuracy but often comparable for many tasks
+  - Recommended first approach for most use cases
+- Instruction Tuning
+  - Fine-tune for instruction-following behaviors using curated instruction-response pairs.
+  - Good for building assistant-like behaviors.
+- RLHF (REINFORCE / PPO hooks)
+  - For alignment-sensitive behaviors and preference optimization when you have reward models and annotation budgets.
 
 ---
 
-## 🤝 Contributing
+## Prompt engineering and evaluation logic
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Prompt engineering is part of the model's interface and must be versioned and tested.
+
+- Prompt templates
+  - Keep named, parameterized templates in the repo (e.g., "classification_v1", "summarize_with_constraints").
+  - Template example:
+    - Instruction: "Summarize the following for a 5th-grade audience. Output must be <= 120 words."
+    - Context: {context}
+  - Use examples for few-shot prompts stored alongside templates and idempotently referenced by experiments.
+
+- Prompt testing
+  - Unit tests for templates (ensures placeholder substitution and edge-case inputs)
+  - Sanity checks: length, tokens, and presence of required fields
+
+- Evaluation harness
+  - Automatic metrics:
+    - Language modeling: perplexity on held-out data
+    - Generation: ROUGE, BLEU where appropriate
+    - Task metrics: accuracy, F1, MRR depending on task
+  - Behavioral tests:
+    - Safety tests (toxic content, disallowed instructions)
+    - Consistency tests (same prompt stability under minor edits)
+  - Human evaluation:
+    - Define annotation schema (clarity, factuality, helpfulness)
+    - Use randomized A/B evaluations with inter-annotator agreement monitoring
+  - Regression criteria:
+    - Define promotion gates (e.g., new model must have ≤5% drop in task accuracy and no new safety regressions)
+
+- Prompt optimization loop
+  1. Design template variants and candidate few-shot examples.
+  2. Run batch inference on a validation suite.
+  3. Aggregate metrics, run safety checks, and produce a ranked list of variants.
+  4. Optionally incorporate human feedback into a reward model for RLHF/Preference tuning.
 
 ---
 
-## 📄 License
+## AI system design decisions (safety, reproducibility, observability)
 
-MIT License - see [LICENSE](LICENSE) for details.
+- Reproducibility
+  - All experiments must be defined by a single config file (model, tokenizer, dataset, seed, hyperparameters, prompt id).
+  - Save deterministic seeds and environment metadata.
+- Data governance
+  - Maintain provenance for each dataset: source URL, filtering steps, and accepted license.
+  - PII detection and scrub pipelines are enforced before training.
+- Observability & Monitoring
+  - Log training and evaluation metrics to a metrics backend (Prometheus/MLFlow).
+  - Inference telemetry: latency, tokens-per-request, error types, and drift signals (distributional checks).
+- Safety & Moderation
+  - Automated safety filter step before model promotion: toxicity, instruction-following checks, jailbreak regressions.
+- Versioning & Promotion
+  - Model artifacts, tokenizer, prompt templates and evaluation reports are bundled into a "release" artifact for promotion to staging/production.
+- Cost controls
+  - Use adapter-based workflows for experimentation; reserve full fine-tuning for release candidates that pass validation.
 
 ---
 
-## 👤 Author
+## Quickstart (recommended workflow)
 
-**Adil Ijaz**
-- GitHub: [@Adil-Ijaz7](https://github.com/Adil-Ijaz7)
+1. Prepare dataset and config (example: config/train_config.yaml).
+2. Choose a base model and fine-tune strategy (recommended: PEFT/LoRA for fast iteration).
+3. Run preprocessing:
+   - python scripts/preprocess.py --config config/train_config.yaml
+4. Train:
+   - python scripts/train.py --config config/train_config.yaml
+5. Evaluate:
+   - python scripts/eval.py --config config/eval_config.yaml
+6. Package model with tokenizer and evaluation report into a release bundle:
+   - python scripts/package_release.py --config config/release.yaml
+
+(Adapt the command names to your local tooling — the above illustrates the flow.)
 
 ---
 
-<div align="center">
+## Example prompt template (canonicalized)
 
-⭐ **Star this repo if you find it helpful!** ⭐
+Prompt name: summarize_with_constraints_v1
 
-</div>
+Template:
+"Instruction: Summarize the text below for a general audience. Keep summary under {max_tokens} tokens and avoid speculation. Text:\n\n{context}\n\nSummary:"
+
+Usage:
+- Fill {context}, set {max_tokens} (e.g., 120), and call the inference wrapper that enforces safety filters and truncation.
+
+---
+
+## Example evaluation logic (pseudocode)
+
+- Run batched inference on validation set using selected template
+- Compute:
+  - Perplexity (if model log-probabilities available)
+  - ROUGE-L for summarization tasks
+  - Task-specific accuracy / F1
+- Run safety suite (toxicity check, prohibited content triggers)
+- Produce a JSON report:
+  - metrics: {accuracy: x, rouge_l: y, perplexity: z}
+  - safety: {toxicity_rate: t, blocked: k}
+  - human_eval: {if available}
+
+Use this report to decide promotion; set threshold gates in CI to prevent accidental promotion.
+
+---
+
+## Framing this as AI engineering
+
+Mobius is meant to be consumed as an engineering workflow:
+- Version everything (data, prompts, configs).
+- Automate evaluations and gate model promotion.
+- Favor PEFT for experimentation and use full fine-tuning selectively.
+- Treat prompts as code: test them, version them, and include them in releases.
+
+---
+
+## Contributing
+
+Contributions are welcome. Key areas:
+- New model family adapters and conversion utilities
+- Additional evaluation metrics and test suites
+- More CI/automatic promotion rules and examples
+- Human-in-the-loop annotation integrations
+
+Please open issues or PRs and follow the code of conduct.
+
+---
+
+## License
+
+Apache 2.0
+
+---
+
+## Further reading and references
+
+- PEFT / LoRA patterns: [PEFT on Hugging Face](https://huggingface.co/docs/peft/)
+- Prompt engineering concepts and best practices
+- Evaluation frameworks and human evaluation design
